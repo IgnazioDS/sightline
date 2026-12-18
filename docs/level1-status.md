@@ -36,8 +36,8 @@ Review and audit:
   (`BoundedRing`, tested) and releases the oldest. This change is in the repo but not in the v0.1.0 APK.
 - `LevelScene.attach` now returns early if the scene is already built. It depends on PICO runtime types, so
   it has no unit test; it was checked by compiling only.
-- The APK's internal `versionName` is `1.0`. The release tag is `v0.1.0`. The APK was not rebuilt to change this.
-- The icons and `drawables_3d.xml` come from PICO's project template. See `NOTICE.md`.
+- The v0.1.0 APK's internal `versionName` was `1.0`. v0.2.0 sets `versionName` to `0.2.0`.
+- The v0.1.0 APK used PICO template icons. v0.2.0 replaces them with original art (`tools/render_icons.py`). See `NOTICE.md`.
 
 Known design limits:
 - Head orientation is ignored by the rule; only position counts.
