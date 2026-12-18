@@ -47,6 +47,8 @@ class LevelScene {
     private val shownLook = mutableListOf<Look?>()
 
     fun attach(content: SpatialViewContent) {
+        // Building twice would double the piece list and index past the level's 17 entries.
+        if (backdrop != null) return
         try {
             val panel = buildBackdrop()
             backdrop = panel

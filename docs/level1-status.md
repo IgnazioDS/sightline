@@ -9,7 +9,7 @@ Works in the PICO Emulator 6.3.1 (AVD `Sightline_Dev`):
 - Gaze-pinch anywhere on the picture (the dark backdrop is interactable) locks the level; the pieces settle
   onto the wall as one solid gold bird.
 - Card text and the Restart button render in 3D (an `AttachmentPanel` under the picture), visible in captures.
-- Unit tests: 70 JVM tests in 15 suites pass (`./gradlew :app:testDebugUnitTest`). The projection tests check
+- Unit tests: 75 JVM tests in 16 suites pass (`./gradlew :app:testDebugUnitTest`). The projection tests check
   that every corner of every piece lands on its wall position from the solution eye, and that every piece is
   misaligned from the start eye.
 
@@ -20,16 +20,24 @@ Captures (kept outside this repo):
 - `superseded-before-picture-fix/`: earlier attempts, kept for reference only.
 
 Not verified:
-- Walkthrough video (30 s, emulator): kept outside this repo; upload to YouTube before submitting.
+- Walkthrough video (30 s, emulator): public on YouTube at https://youtu.be/FdRW0ES1WVA. The local copy is kept outside this repo.
 - Audio is accepted by AudioTrack but not heard.
 - Frame rate and memory for the full picture scene were not profiled separately.
 - Real headset behaviour (HMD tracking, pinch, passthrough) is untested.
 - Pinch needs the head turned toward the wall (about 22 degrees from the solution spot), as the gaze centre
   must land on the picture.
+- The solution spot is 0.8 m right and 0.2 m forward of the start (`domain/Level1.kt`). The submitted testing
+  instructions use these numbers; the exact emulator path to that spot was not re-run after the audit.
 
-Review (adversarial, two reviewers plus verification):
-- Latent, not triggered by level 1: `slotWorldPosition` ignores `plane.axis`, so an `Axis.X` wall would be
-  placed wrongly. Level 1 uses `Axis.Z` only. Left unchanged.
+Review and audit:
+- `slotWorldPosition` ignored `plane.axis`, so an `Axis.X` wall was placed wrongly. Fixed in `8ccc18b`, with
+  `SlotWorldPositionTest` written first. Level 1 uses `Axis.Z` only, so the shipped level was never affected.
+- Audio: `CuePlayer` kept every `AudioTrack` until the screen closed. It now keeps at most 8 live tracks
+  (`BoundedRing`, tested) and releases the oldest. This change is in the repo but not in the v0.1.0 APK.
+- `LevelScene.attach` now returns early if the scene is already built. It depends on PICO runtime types, so
+  it has no unit test; it was checked by compiling only.
+- The APK's internal `versionName` is `1.0`. The release tag is `v0.1.0`. The APK was not rebuilt to change this.
+- The icons and `drawables_3d.xml` come from PICO's project template. See `NOTICE.md`.
 
 Known design limits:
 - Head orientation is ignored by the rule; only position counts.

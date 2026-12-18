@@ -1,8 +1,8 @@
 # Sightline spike results (17 Dec 2026)
 
 Host: Mac with 16 GB RAM, PICO Emulator 6.3.1 (AVD `Sightline_Dev`), PICO Spatial SDK 6.3.4, AGP 8.13.2, Kotlin 2.1.20.
-Test app: `com.example.sightline` (spike code in `app/src/main/java/com/example/sightline/spike/`).
-Evidence: `the evidence folder (not in this repo)`.
+Test app: `com.example.sightline`. The spike code was not kept in any repo; the results below come from logs and screenshots.
+Evidence: kept outside this repo.
 
 ## Summary
 
