@@ -46,7 +46,7 @@ class RulesTest {
 
     @Test
     fun one_missing_shard_blocks_the_arm() {
-        val flags = List(8) { true }.toMutableList().also { it[3] = false }
+        val flags = List(Level1.pieces.size) { true }.toMutableList().also { it[3] = false }
         assertFalse(allAligned(flags))
     }
 }

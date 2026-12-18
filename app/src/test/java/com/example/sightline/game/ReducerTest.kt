@@ -43,7 +43,7 @@ class ReducerTest {
         val searching = afterIntro(start)
         val armed = reduce(searching, GameEvent.HeadMoved(Level1.eye))
         assertEquals(Phase.ARMED, armed.phase)
-        assertEquals(8, armed.alignedCount)
+        assertEquals(Level1.pieces.size, armed.alignedCount)
     }
 
     @Test

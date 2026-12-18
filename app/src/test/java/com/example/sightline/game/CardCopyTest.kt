@@ -20,7 +20,7 @@ class CardCopyTest {
     }
 
     @Test
-    fun searching_shows_progress_out_of_eight() {
+    fun searching_shows_progress_out_of_the_piece_count() {
         val state = GameState(phase = Phase.SEARCHING, aligned = List(8) { it < 3 })
         assertTrue(cardFor(state).hint.startsWith("3 of ${Level1.slots.size}"))
     }

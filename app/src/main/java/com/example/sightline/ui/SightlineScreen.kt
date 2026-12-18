@@ -1,6 +1,6 @@
 package com.example.sightline.ui
 
-import androidx.compose.foundation.layout.Column
+import android.util.Log
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import android.util.Log
 import com.example.sightline.audio.CuePlayer
 import com.example.sightline.game.GameEvent
 import com.example.sightline.game.GameState
@@ -25,8 +24,8 @@ import com.example.sightline.game.cuesFor
 import com.example.sightline.game.reduce
 import com.example.sightline.platform.HeadPoseSource
 import com.example.sightline.platform.LevelScene
-import com.pico.spatial.ui.design.Button
-import com.pico.spatial.ui.design.Text
+import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import kotlinx.coroutines.isActive
@@ -36,8 +35,10 @@ private const val MAX_FRAME_SECONDS = 0.1f
 private const val NANOS_PER_SECOND = 1e9f
 private const val LOG_INTERVAL_NANOS = 1_000_000_000L
 private const val TAG = "SightlineScreen"
+private const val CARD_ID = "card"
+private val CARD_POSITION = Vector3(0f, 0.85f, -2.15f)
 
-/** Level 1 screen: runs the frame loop, shows the card, and handles pinch. */
+/** Level 1 screen: runs the frame loop, draws the picture and card in 3D, and handles pinch. */
 @Composable
 fun SightlineScreen() {
     val context = LocalContext.current
@@ -78,15 +79,20 @@ fun SightlineScreen() {
         modifier = Modifier.size(2000.dp, 1440.dp).pointerInput(Unit) {
             detectSpatialTapGesture(context, null) { onSelect() }
         },
-        initial = { content, _ -> scene.attach(content) },
+        initial = { content, attachments ->
+            scene.attach(content)
+            attachments.entity(CARD_ID)?.let { card ->
+                card.components.get<TransformComponent>()?.setPosition(CARD_POSITION)
+                content.addEntity(card)
+            }
+        },
+        attachments = {
+            AttachmentPanel(id = CARD_ID) {
+                CardPanel(
+                    card = cardFor(state),
+                    onRestart = { state = reduce(state, GameEvent.Restart) },
+                )
+            }
+        },
     )
-
-    val card = cardFor(state)
-    Column {
-        Text(text = card.headline)
-        Text(text = card.hint)
-        Button(onClick = { state = reduce(state, GameEvent.Restart) }) {
-            Text(text = "Restart")
-        }
-    }
 }

@@ -19,3 +19,6 @@ fun lerp(from: Vec3, to: Vec3, progress: Float): Vec3 {
 /** 0 before the solve, rising to 1 over [SETTLE_SECONDS] after it. */
 fun settleProgress(solvedAt: Float?, now: Float): Float =
     if (solvedAt == null) 0f else (now - solvedAt) / SETTLE_SECONDS
+
+/** Uniform scale of a piece: its depth factor [lambda] before the solve, growing to 1 (full size on the wall). */
+fun pieceScale(lambda: Float, settle: Float): Float = lambda + (1f - lambda) * settle.coerceIn(0f, 1f)
