@@ -13,7 +13,7 @@ Works in the PICO Emulator 6.3.1 (AVD `Sightline_Dev`):
   that every corner of every piece lands on its wall position from the solution eye, and that every piece is
   misaligned from the start eye.
 
-Captures (`~/SpaceProgram/evidence/sightline/`):
+Captures (`the evidence folder (not in this repo)`):
 - `13-v3-start-scattered.png`: start position, fragments, "0 of 17".
 - `19-v3-halfway-partial.png`: partway, "5 of 17 shards lined up".
 - `18-v3-solved.png`: solved, gold bird, "Sightline found.", Restart visible.

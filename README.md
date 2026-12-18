@@ -12,8 +12,8 @@ stand in the right place. Find the spot, pinch to lock it, and the scattered pie
 
 ## Build and test
 
-Requires JDK 17, the Android SDK and the PICO Spatial SDK 6.3.x (see `docs/native-kotlin.md` in the
-workspace). Then:
+Requires JDK 17, the Android SDK and the PICO Spatial SDK 6.3.x (from the PICO developer site), and the
+PICO CLI for emulator runs. Then:
 
 ```bash
 ./gradlew :app:testDebugUnitTest
