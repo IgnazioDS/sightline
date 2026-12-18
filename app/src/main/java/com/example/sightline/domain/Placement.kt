@@ -7,8 +7,10 @@ const val SETTLE_SECONDS = 0.6f
 fun floatingPosition(index: Int, seconds: Float, start: Vec3): Vec3 = start + driftOffset(index, seconds)
 
 /** The wall position of shard [index], in room coordinates. */
-fun slotWorldPosition(plane: Plane, slot: Vec2): Vec3 =
-    Vec3(plane.centre.x + slot.x, plane.centre.y + slot.y, plane.coord)
+fun slotWorldPosition(plane: Plane, slot: Vec2): Vec3 = when (plane.axis) {
+    Axis.Z -> Vec3(plane.centre.x + slot.x, plane.centre.y + slot.y, plane.coord)
+    Axis.X -> Vec3(plane.coord, plane.centre.y + slot.y, plane.centre.z + slot.x)
+}
 
 /** Linear blend from [from] to [to]. [progress] is clamped to 0..1. */
 fun lerp(from: Vec3, to: Vec3, progress: Float): Vec3 {
