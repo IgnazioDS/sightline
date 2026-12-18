@@ -9,18 +9,18 @@ Works in the PICO Emulator 6.3.1 (AVD `Sightline_Dev`):
 - Gaze-pinch anywhere on the picture (the dark backdrop is interactable) locks the level; the pieces settle
   onto the wall as one solid gold bird.
 - Card text and the Restart button render in 3D (an `AttachmentPanel` under the picture), visible in captures.
-- Unit tests: 66 JVM tests in 14 suites pass (`./gradlew :app:testDebugUnitTest`). The projection tests check
+- Unit tests: 70 JVM tests in 15 suites pass (`./gradlew :app:testDebugUnitTest`). The projection tests check
   that every corner of every piece lands on its wall position from the solution eye, and that every piece is
   misaligned from the start eye.
 
-Captures (`the evidence folder (not in this repo)`):
+Captures (kept outside this repo):
 - `13-v3-start-scattered.png`: start position, fragments, "0 of 17".
 - `19-v3-halfway-partial.png`: partway, "5 of 17 shards lined up".
 - `18-v3-solved.png`: solved, gold bird, "Sightline found.", Restart visible.
 - `superseded-before-picture-fix/`: earlier attempts, kept for reference only.
 
 Not verified:
-- The Restart button's click path. It renders, but no pinch on it was tested.
+- Walkthrough video (30 s, emulator): kept outside this repo; upload to YouTube before submitting.
 - Audio is accepted by AudioTrack but not heard.
 - Frame rate and memory for the full picture scene were not profiled separately.
 - Real headset behaviour (HMD tracking, pinch, passthrough) is untested.
