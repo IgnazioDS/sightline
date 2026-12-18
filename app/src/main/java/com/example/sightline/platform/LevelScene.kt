@@ -1,9 +1,10 @@
 package com.example.sightline.platform
 
 import android.util.Log
+import com.example.sightline.domain.Axis
 import com.example.sightline.domain.BACKDROP_HALF_HEIGHT
 import com.example.sightline.domain.BACKDROP_HALF_WIDTH
-import com.example.sightline.domain.Level1
+import com.example.sightline.domain.Level
 import com.example.sightline.domain.Triangle
 import com.example.sightline.domain.Vec3
 import com.example.sightline.domain.floatingPosition
@@ -26,53 +27,64 @@ import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
 import com.pico.spatial.core.ecs.resource.PhysicsMaterialResource
 import com.pico.spatial.core.ecs.resource.ShapeResource
 import com.pico.spatial.core.math.Color4
+import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
 
 private const val TAG = "SightlineScene"
 private const val PICK_RADIUS = 0.06f
 private const val BACKDROP_DEPTH = 0.02f
+private const val BACKDROP_ALPHA = 0.45f
 private const val CORNER_RADIUS = 0.02f
+private const val MARKER_WIDTH = 0.5f
+private const val MARKER_THICKNESS = 0.02f
+private const val CARD_HEIGHT = 0.85f
+private const val PROGRESS_HEIGHT = 2.25f
 
-private val BACKDROP_COLOR = Color4(0.04f, 0.05f, 0.08f, 1f)
+private val BACKDROP_COLOR = Color4(0.04f, 0.05f, 0.08f, BACKDROP_ALPHA)
+private val MARKER_COLOR = Color4(0.55f, 0.85f, 1.00f, 1f)
 private val NO_GLOW = Color4(0f, 0f, 0f, 1f)
+
+/** Turns a mesh's front (+Z) to face -X: the orientation of a wall on the player's right, after turning. */
+private val SIDE_WALL = Quat(0f, -0.70710677f, 0f, 0.70710677f)
+private val FRONT_WALL = Quat.identity()
 
 /** How a piece is drawn: dim while floating, bright when lined up, solid gold once the picture is solved. */
 private enum class Look { IDLE, ALIGNED, SOLVED }
 
-/** Entities for level 1: a dark backdrop and one flat piece per triangle of the picture. */
+/**
+ * The 3D parts of the picture being played: a translucent backdrop, a floor marker where to stand, and one flat
+ * piece per triangle. The card and progress panels belong to the view; this class only places them in front of
+ * the picture.
+ */
 class LevelScene {
-    private var backdrop: Entity? = null
+    private var content: SpatialViewContent? = null
+    private var card: Entity? = null
+    private var progress: Entity? = null
+    private var shownLevel: Level? = null
+    private val scenery = mutableListOf<Entity>()
     private val pieces = mutableListOf<Entity>()
     private val materials = mutableListOf<PhysicallyBasedMaterial>()
     private val shownLook = mutableListOf<Look?>()
 
-    fun attach(content: SpatialViewContent) {
-        // Building twice would double the piece list and index past the level's 17 entries.
-        if (backdrop != null) return
-        try {
-            val panel = buildBackdrop()
-            backdrop = panel
-            content.addEntity(panel)
-            Level1.pieces.forEachIndexed { index, piece ->
-                val entity = buildPiece(index, piece)
-                pieces.add(entity)
-                shownLook.add(null)
-                content.addEntity(entity)
-            }
-        } catch (error: Exception) {
-            Log.e(TAG, "Could not build the level scene", error)
-            throw IllegalStateException("Sightline scene failed to build", error)
-        }
+    /** Called once when the view is created. Keeps the panels so each picture can place them. */
+    fun attach(content: SpatialViewContent, card: Entity?, progress: Entity?) {
+        if (this.content != null) return
+        this.content = content
+        this.card = card?.also { content.addEntity(it) }
+        this.progress = progress?.also { content.addEntity(it) }
     }
 
-    /** Moves and paints the pieces for [state]. Called once per frame. */
+    /** Builds the picture for [GameState.level] when it changes, then moves and paints its pieces. Once per frame. */
     fun render(state: GameState) {
+        val content = content ?: return
+        val level = state.level
+        if (level !== shownLevel) showLevel(content, level)
         val settle = settleProgress(state.solvedAtSeconds, state.seconds)
         pieces.forEachIndexed { index, entity ->
-            val floating = floatingPosition(index, state.seconds, Level1.shardStarts[index])
-            val target = slotWorldPosition(Level1.plane, Level1.slots[index])
+            val floating = floatingPosition(index, state.seconds, level.shardStarts[index])
+            val target = slotWorldPosition(level.plane, level.slots[index])
             val position = lerp(floating, target, settle)
-            val scale = pieceScale(Level1.lambdas[index], settle)
+            val scale = pieceScale(level.lambdas[index], settle)
             entity.components.get<TransformComponent>()?.apply {
                 setPosition(position.toSdk())
                 setScaleVector(Vector3(scale, scale, scale))
@@ -83,41 +95,96 @@ class LevelScene {
     }
 
     fun release() {
-        backdrop?.destroy()
+        clearPicture()
+        content = null
+        card = null
+        progress = null
+    }
+
+    private fun showLevel(content: SpatialViewContent, level: Level) {
+        clearPicture()
+        try {
+            scenery.add(buildBackdrop(level))
+            scenery.add(buildMarker(level))
+            scenery.forEach { content.addEntity(it) }
+            level.pieces.forEachIndexed { index, piece ->
+                val entity = buildPiece(level, index, piece)
+                pieces.add(entity)
+                shownLook.add(null)
+                content.addEntity(entity)
+            }
+            placePanels(level)
+            shownLevel = level
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not build picture ${level.name}", error)
+            throw IllegalStateException("Sightline scene failed to build", error)
+        }
+    }
+
+    private fun clearPicture() {
+        scenery.forEach { it.destroy() }
         pieces.forEach { it.destroy() }
-        backdrop = null
+        scenery.clear()
         pieces.clear()
         materials.clear()
         shownLook.clear()
+        shownLevel = null
     }
 
-    private fun buildBackdrop(): Entity {
-        val material = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE)
+    private fun placePanels(level: Level) {
+        placePanel(card, level.panelPosition(CARD_HEIGHT), level.plane.axis)
+        placePanel(progress, level.panelPosition(PROGRESS_HEIGHT), level.plane.axis)
+    }
+
+    private fun placePanel(panel: Entity?, position: Vec3, axis: Axis) {
+        panel?.components?.get<TransformComponent>()?.apply {
+            setPosition(position.toSdk())
+            setQuaternion(wallRotation(axis))
+        }
+    }
+
+    private fun buildBackdrop(level: Level): Entity {
+        // Translucent, so the room shows through the picture. The pieces themselves stay opaque.
+        val material = PhysicallyBasedMaterial.create(BlendingMode.TRANSPARENT)
         material.setBaseColor(BACKDROP_COLOR)
-        val size = Vector3(BACKDROP_HALF_WIDTH * 2f, BACKDROP_HALF_HEIGHT * 2f, BACKDROP_DEPTH)
+        val size = boardSize(level.plane.axis)
         val mesh = MeshResource.createBox(size, CORNER_RADIUS)
         val target = ShapeResource.createBox(size)
+        // Just behind the picture, on the side away from the viewer.
+        val centre = level.wallCentre - level.normal * BACKDROP_DEPTH
         return Entity().apply {
             components.set(ModelComponent(mesh, material))
             // A pinch anywhere on the picture selects it, so a thin gap between pieces never misses.
             components.set(CollisionComponent(listOf(target), PhysicsMaterialResource()))
             components.set(InteractableComponent())
+            components.get<TransformComponent>()?.setPosition(centre.toSdk())
+        }
+    }
+
+    private fun buildMarker(level: Level): Entity {
+        val material = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE)
+        material.setBaseColor(MARKER_COLOR)
+        val size = Vector3(MARKER_WIDTH, MARKER_THICKNESS, MARKER_WIDTH)
+        val mesh = MeshResource.createBox(size, CORNER_RADIUS)
+        return Entity().apply {
+            components.set(ModelComponent(mesh, material))
             components.get<TransformComponent>()?.setPosition(
-                Vector3(Level1.plane.centre.x, Level1.plane.centre.y, Level1.plane.coord - BACKDROP_DEPTH)
+                Vector3(level.spot.x, MARKER_THICKNESS / 2f, level.spot.z)
             )
         }
     }
 
-    private fun buildPiece(index: Int, piece: Triangle): Entity {
+    private fun buildPiece(level: Level, index: Int, piece: Triangle): Entity {
         val material = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE)
         material.setBaseColor(lookColor(Look.IDLE))
         materials.add(material)
-        val mesh: MeshResource = pieceMesh("sightline-piece-$index", pieceLocalCorners(piece))
+        val mesh: MeshResource = pieceMesh("sightline-${level.name}-$index", pieceLocalCorners(piece))
         val pick = ShapeResource.createSphere(PICK_RADIUS)
         return Entity().apply {
             components.set(ModelComponent(mesh, material))
             components.set(CollisionComponent(listOf(pick), PhysicsMaterialResource()))
             components.set(InteractableComponent())
+            components.get<TransformComponent>()?.setQuaternion(wallRotation(level.plane.axis))
         }
     }
 
@@ -127,6 +194,13 @@ class LevelScene {
         paint(materials[index], look)
     }
 }
+
+private fun boardSize(axis: Axis): Vector3 = when (axis) {
+    Axis.Z -> Vector3(BACKDROP_HALF_WIDTH * 2f, BACKDROP_HALF_HEIGHT * 2f, BACKDROP_DEPTH)
+    Axis.X -> Vector3(BACKDROP_DEPTH, BACKDROP_HALF_HEIGHT * 2f, BACKDROP_HALF_WIDTH * 2f)
+}
+
+private fun wallRotation(axis: Axis): Quat = if (axis == Axis.X) SIDE_WALL else FRONT_WALL
 
 private fun lookFor(phase: Phase, aligned: Boolean): Look = when {
     phase == Phase.SOLVED -> Look.SOLVED

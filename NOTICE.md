@@ -4,6 +4,7 @@ Sightline's own code, art and generated sounds are under the MIT licence (see `L
 
 ## Art
 
+- The bird and fish outlines (`domain/Bird.kt`, `domain/Fish.kt`) are original geometry written for this project.
 - The launcher icon and the 3D icon layers (`app/src/main/res/drawable/icon_3d_*.png`,
   `ic_launcher_foreground.png`, `mipmap-xxxhdpi/ic_spatial_launcher.png`) are original. They are rendered from
   the bird outline in `domain/Bird.kt` by `tools/render_icons.py`, which uses only the Python standard library.

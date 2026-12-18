@@ -14,7 +14,7 @@ class PlacementTest {
     @Test
     fun slot_world_position_sits_on_the_wall_plane() {
         val slot = Vec2(0.5f, -0.25f)
-        assertEquals(Vec3(0.5f, 1.25f, -2.2f), slotWorldPosition(Level1.plane, slot))
+        assertEquals(Vec3(0.5f, 1.25f, -2.2f), slotWorldPosition(Levels.bird.plane, slot))
     }
 
     @Test

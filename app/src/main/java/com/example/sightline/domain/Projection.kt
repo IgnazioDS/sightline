@@ -4,7 +4,7 @@ import kotlin.math.abs
 
 private const val PARALLEL_EPSILON = 1e-6f
 
-/** Only the Z axis is used by level 1 (a wall at a fixed depth). */
+/** The bird uses the Z axis (a wall at a fixed depth); the fish uses X. */
 enum class Axis { X, Z }
 
 /** A flat wall. [coord] is its position on [axis]; [centre] is the middle of the figure on it. */

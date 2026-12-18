@@ -6,7 +6,7 @@ import org.junit.Test
 class BirdTest {
     @Test
     fun levelOneHasTwelveToTwentyPieces() {
-        assertTrue(Level1.pieces.size in 12..20)
+        assertTrue(Levels.bird.pieces.size in 12..20)
     }
 
     @Test

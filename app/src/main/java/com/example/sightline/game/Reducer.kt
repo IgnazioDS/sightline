@@ -1,17 +1,40 @@
 package com.example.sightline.game
 
-import com.example.sightline.domain.Vec3
+import com.example.sightline.domain.Calibration
+import com.example.sightline.domain.HeadPose
+import com.example.sightline.domain.isFacing
+import com.example.sightline.domain.signedTurnDegrees
 
 /** Pure state transition. Never mutates [state]. */
 fun reduce(state: GameState, event: GameEvent): GameState = when (event) {
-    is GameEvent.HeadMoved -> withEye(state, event.eye)
+    is GameEvent.HeadMoved -> withPose(state, event.pose)
     is GameEvent.Tick -> withTime(state, state.seconds + event.deltaSeconds)
     GameEvent.Select -> select(state)
-    GameEvent.Restart -> GameState(eye = state.eye)
+    GameEvent.Restart -> restartLevel(state, state.levelIndex)
+    GameEvent.Continue -> continueFrom(state)
 }
 
-private fun withEye(state: GameState, eye: Vec3): GameState =
-    if (state.phase == Phase.SOLVED) state else refresh(state.copy(eye = eye))
+private fun continueFrom(state: GameState): GameState {
+    if (state.phase != Phase.SOLVED) return state
+    val next = if (state.isFinalLevel) 0 else state.levelIndex + 1
+    return restartLevel(state, next)
+}
+
+/** Starts [index] with the calibration and the current head pose kept, so the card does not flicker. */
+private fun restartLevel(state: GameState, index: Int): GameState =
+    startLevel(index, state.calibration).copy(eye = state.eye, forward = state.forward)
+
+private fun withPose(state: GameState, pose: HeadPose): GameState {
+    if (state.phase == Phase.SOLVED) return state
+    val calibration = state.calibration ?: Calibration.fromFirstPose(pose.position, pose.forward)
+    return refresh(
+        state.copy(
+            calibration = calibration,
+            eye = calibration.toRoom(pose.position),
+            forward = calibration.toRoomDirection(pose.forward),
+        )
+    )
+}
 
 private fun withTime(state: GameState, seconds: Float): GameState {
     if (state.phase == Phase.SOLVED) return state.copy(seconds = seconds)
@@ -23,15 +46,31 @@ private fun withTime(state: GameState, seconds: Float): GameState {
 private fun select(state: GameState): GameState = when (state.phase) {
     Phase.ARMED -> state.copy(phase = Phase.SOLVED, solvedAtSeconds = state.seconds)
     Phase.INTRO, Phase.SEARCHING -> state.copy(rejectedSelects = state.rejectedSelects + 1)
-    Phase.SOLVED -> state
+    Phase.SOLVED -> pinchToContinue(state)
 }
 
-/** Recomputes alignment and moves between SEARCHING and ARMED. INTRO and SOLVED keep their phase. */
+/**
+ * A pinch on the solved picture moves on, so the picture itself is the next button. The first second after
+ * solving is ignored, so the pinch that solved the level cannot also skip past it.
+ */
+private fun pinchToContinue(state: GameState): GameState {
+    val solvedAt = state.solvedAtSeconds ?: return state
+    return if (state.seconds - solvedAt >= PINCH_TO_CONTINUE_DELAY_SECONDS) continueFrom(state) else state
+}
+
+private const val PINCH_TO_CONTINUE_DELAY_SECONDS = 1f
+
+/**
+ * Recomputes alignment and facing, and moves between SEARCHING and ARMED. The level is armed only when every
+ * shard lines up from the spot and the head faces the picture. INTRO and SOLVED keep their phase.
+ */
 private fun refresh(state: GameState): GameState {
-    val flags = alignedFlags(state.eye, state.seconds)
+    val level = state.level
+    val flags = alignedFlags(level, state.eye, state.seconds)
+    val facing = isFacing(signedTurnDegrees(state.forward, state.eye, level.wallCentre))
     val phase = when (state.phase) {
-        Phase.SEARCHING, Phase.ARMED -> if (allAligned(flags)) Phase.ARMED else Phase.SEARCHING
+        Phase.SEARCHING, Phase.ARMED -> if (allAligned(flags) && facing) Phase.ARMED else Phase.SEARCHING
         else -> state.phase
     }
-    return state.copy(aligned = flags, phase = phase)
+    return state.copy(aligned = flags, facing = facing, phase = phase)
 }

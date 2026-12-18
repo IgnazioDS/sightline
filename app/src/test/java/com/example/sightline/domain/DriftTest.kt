@@ -31,7 +31,7 @@ class DriftTest {
     @Test
     fun drift_alone_keeps_an_exact_solution_within_threshold() {
         // Worst case: the shard with the smallest lambda, drifting full amplitude.
-        val worstScale = 1f / Level1.lambdas.min()
+        val worstScale = 1f / Levels.bird.lambdas.min()
         assertTrue(DRIFT_AMPLITUDE * worstScale < ALIGN_THRESHOLD)
     }
 }

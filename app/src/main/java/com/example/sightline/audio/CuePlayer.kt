@@ -11,12 +11,14 @@ private const val TICK_HZ = 1760f
 private const val TICK_SECONDS = 0.06f
 private const val CHIME_HZ = 880f
 private const val CHIME_SECONDS = 0.9f
+private const val MISS_HZ = 220f
+private const val MISS_SECONDS = 0.15f
 
 private const val MAX_LIVE_TRACKS = 8
 
 /**
  * Plays generated cues. Each cue gets its own static track. At most [MAX_LIVE_TRACKS] are kept:
- * the oldest is released when a new one arrives, so a long session does not accumulate native audio objects.
+ * the oldest is retired when a new one arrives, so a long session does not accumulate native audio objects.
  */
 class CuePlayer {
     private val tracks = BoundedRing<AudioTrack>(MAX_LIVE_TRACKS)
@@ -29,6 +31,7 @@ class CuePlayer {
         val samples = when (cue) {
             Cue.TICK -> sineTone(TICK_HZ, TICK_SECONDS)
             Cue.CHIME -> sineTone(CHIME_HZ, CHIME_SECONDS)
+            Cue.MISS -> sineTone(MISS_HZ, MISS_SECONDS)
         }
         val track = try {
             buildTrack(samples.size)
@@ -46,11 +49,21 @@ class CuePlayer {
             return
         }
         track.play()
-        tracks.add(track).forEach { it.release() }
+        tracks.add(track).forEach { retire(it) }
     }
 
     fun release() {
-        tracks.clear().forEach { it.release() }
+        tracks.clear().forEach { retire(it) }
+    }
+
+    /** Stops a track before releasing it, so a cue still sounding is cut off rather than left playing. */
+    private fun retire(track: AudioTrack) {
+        try {
+            track.stop()
+        } catch (error: IllegalStateException) {
+            Log.w(TAG, "AudioTrack was not playing when retired", error)
+        }
+        track.release()
     }
 
     private fun buildTrack(sampleCount: Int): AudioTrack =

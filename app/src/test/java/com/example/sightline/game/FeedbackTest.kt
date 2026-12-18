@@ -20,6 +20,12 @@ class FeedbackTest {
     }
 
     @Test
+    fun a_rejected_pinch_makes_a_miss_sound() {
+        val next = searching.copy(rejectedSelects = 1)
+        assertEquals(listOf(Cue.MISS), cuesFor(searching, next))
+    }
+
+    @Test
     fun solving_makes_a_chime_once() {
         val armed = searching.copy(phase = Phase.ARMED)
         val solved = armed.copy(phase = Phase.SOLVED)

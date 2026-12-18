@@ -1,9 +1,9 @@
 package com.example.sightline.game
 
-import com.example.sightline.domain.Vec3
+import com.example.sightline.domain.HeadPose
 
-/** One frame: time passes, then the head position is applied. [eye] is null when tracking has no pose yet. */
-fun advance(state: GameState, deltaSeconds: Float, eye: Vec3?): GameState {
+/** One frame: time passes, then the head pose is applied. [pose] is null when tracking has no sample yet. */
+fun advance(state: GameState, deltaSeconds: Float, pose: HeadPose?): GameState {
     val timed = reduce(state, GameEvent.Tick(deltaSeconds))
-    return if (eye == null) timed else reduce(timed, GameEvent.HeadMoved(eye))
+    return if (pose == null) timed else reduce(timed, GameEvent.HeadMoved(pose))
 }

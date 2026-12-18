@@ -1,16 +1,20 @@
 package com.example.sightline.game
 
-import com.example.sightline.domain.Vec3
+import com.example.sightline.domain.HeadPose
 
 sealed interface GameEvent {
-    /** New head position, metres, room frame. */
-    data class HeadMoved(val eye: Vec3) : GameEvent
+    /** New head pose, in the headset's tracking frame. */
+    data class HeadMoved(val pose: HeadPose) : GameEvent
 
     /** Time passed, in seconds. Drives the intro timer and the shard drift. */
     data class Tick(val deltaSeconds: Float) : GameEvent
 
-    /** Pinch or gaze-pinch on the lock glyph. */
+    /** Pinch or gaze-pinch on the picture. */
     data object Select : GameEvent
 
+    /** Start the current level again. */
     data object Restart : GameEvent
+
+    /** Move from a solved level to the next one; after the last level, back to the first. */
+    data object Continue : GameEvent
 }

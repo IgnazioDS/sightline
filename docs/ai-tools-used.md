@@ -1,9 +1,16 @@
-# AI tools used (for the PICO Space Program disclosure)
+# AI tools used (PICO Space Program disclosure)
 
-- **Claude Code** (Anthropic), model **Claude Haiku 5.5**. Used to:
-  - write the Kotlin code, the unit tests and these docs;
-  - design the bird outline in code (an original shape, no downloaded assets);
-  - drive the PICO CLI and emulator from the shell (install, camera moves, captures).
-- No other AI service was used for code, assets, sound or text in the app.
-- The project owner directed the work and approved each round. A separate adversarial review (Claude
-  agents, same model) checked the geometry and PICO API usage; its one real finding was fixed.
+- **Claude Code** (Anthropic), model **Claude Haiku 5.5**, run from the Claude desktop app. Used to write the Kotlin
+  code, the unit tests, the icon renderer (`tools/render_icons.py`), the emulator camera routes and these docs.
+- **Claude review agents** (same model), started from Claude Code, reviewed the code, the PICO API usage, the contest
+  rules and the walkthrough. Their findings and what was done about each are in [status.md](status.md).
+- **PICO CLI** (`pico-cli`), used from the shell with Claude Code: app install and launch, camera moves, input taps,
+  captures and log checks. It is the PICO Space Program's developer tool, not an AI service.
+- **Walkthrough video narration** uses the macOS system voice (`say`). It is not generative AI and is not part of the
+  app. The video was edited with ffmpeg.
+- No other AI service or model was used for the code, art, sound or text in the app.
+- **Art.** The bird and fish outlines are original geometry written in code (`domain/Bird.kt`, `domain/Fish.kt`).
+  The launcher and 3D icon layers are rendered by `tools/render_icons.py`, which uses only the Python standard
+  library. No stock images, fonts or models are bundled.
+- **Sound.** The tones are synthesised in code (`audio/Tone.kt`). No audio files are bundled.
+- The project owner directed the work, approved each round and is responsible for the submission.
