@@ -5,6 +5,7 @@ import com.example.sightline.domain.Levels
 import com.example.sightline.domain.ROOM_START_EYE
 import com.example.sightline.domain.Vec3
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,7 +17,7 @@ private val BIRD = Levels.bird
 class ReducerTest {
     private val start = GameState()
 
-    /** The headset starts at the origin facing -Z, so the calibration is the identity. */
+    /** The player starts at the designed eye height facing -Z, so the picture needs no lift. */
     private fun atStart(state: GameState = start): GameState =
         reduce(state, GameEvent.HeadMoved(HeadPose(ROOM_START_EYE, FORWARD)))
 
@@ -47,15 +48,28 @@ class ReducerTest {
     }
 
     @Test
-    fun the_level_does_not_depend_on_where_the_tracking_origin_is() {
-        // The player starts 3 m away from the tracking origin and walks to the spot, 0.8 m right and 0.2 m forward.
-        val begin = Vec3(3f, 1.4f, 2f)
+    fun a_taller_player_arms_at_the_marker_at_their_own_eye_height() {
+        // Poses are in the scene frame. The emulator's eye is 1.866 m, so the picture is lifted 0.216 m to meet it.
+        val lift = 0.216f
+        val begin = Vec3(0f, ROOM_START_EYE.y + lift, -0.256f)
         val calibrated = reduce(start, GameEvent.HeadMoved(HeadPose(begin, FORWARD)))
-        val spot = Vec3(begin.x + 0.8f, begin.y, begin.z - 0.2f)
+        val spot = Vec3(BIRD.spot.x, BIRD.spot.y + lift, BIRD.spot.z)
         val armed = reduce(
             reduce(calibrated, GameEvent.Tick(INTRO_SECONDS + 0.1f)),
-            // Tracking frame: the calibration is the identity here, so the room direction to the picture is the same.
-            GameEvent.HeadMoved(HeadPose(spot, Vec3(-0.3714f, 0f, -0.9285f))),
+            GameEvent.HeadMoved(HeadPose(spot, facingBird(BIRD.spot))),
+        )
+        assertEquals(lift, armed.calibration!!.lift, 1e-4f)
+        assertEquals(Phase.ARMED, armed.phase)
+    }
+
+    @Test
+    fun the_first_heading_does_not_turn_the_room() {
+        // Starting while facing the side wall must not rotate where the picture is: it is drawn where it is drawn.
+        val sideways = Vec3(1f, 0f, 0f)
+        val calibrated = reduce(start, GameEvent.HeadMoved(HeadPose(ROOM_START_EYE, sideways)))
+        val armed = reduce(
+            reduce(calibrated, GameEvent.Tick(INTRO_SECONDS + 0.1f)),
+            GameEvent.HeadMoved(HeadPose(BIRD.spot, facingBird(BIRD.spot))),
         )
         assertEquals(Phase.ARMED, armed.phase)
     }
@@ -115,12 +129,51 @@ class ReducerTest {
     }
 
     @Test
-    fun restart_returns_to_intro_of_the_same_level_and_keeps_the_calibration() {
+    fun restart_returns_to_intro_of_the_same_level_and_asks_for_a_new_height() {
         val solved = reduce(at(BIRD.spot, facingBird(BIRD.spot)), GameEvent.Select)
         val restarted = reduce(solved, GameEvent.Restart)
         assertEquals(Phase.INTRO, restarted.phase)
         assertEquals(0, restarted.levelIndex)
-        assertTrue(restarted.calibration != null)
+        assertTrue(restarted.remeasureHeight)
+    }
+
+    @Test
+    fun restart_keeps_the_picture_where_it_is_until_the_next_head_pose() {
+        // Restart arrives after the frame's pose, so dropping the lift here would snap the picture for one frame.
+        val tall = reduce(start, GameEvent.HeadMoved(HeadPose(Vec3(0f, 1.866f, 0f), FORWARD)))
+        val restarted = reduce(tall, GameEvent.Restart)
+        assertEquals(tall.pictureLift, restarted.pictureLift, 0f)
+    }
+
+    @Test
+    fun the_new_height_is_measured_once() {
+        val restarted = reduce(atStart(), GameEvent.Restart)
+        val measured = reduce(restarted, GameEvent.HeadMoved(HeadPose(Vec3(0f, 1.8f, 0f), FORWARD)))
+        val crouched = reduce(measured, GameEvent.HeadMoved(HeadPose(Vec3(0f, 1.2f, 0f), FORWARD)))
+        assertFalse(measured.remeasureHeight)
+        assertEquals(0.15f, crouched.calibration!!.lift, 1e-4f)
+    }
+
+    @Test
+    fun after_restart_the_next_head_pose_sets_the_new_height() {
+        val restarted = reduce(atStart(), GameEvent.Restart)
+        val standing = reduce(restarted, GameEvent.HeadMoved(HeadPose(Vec3(0f, 1.8f, 0f), FORWARD)))
+        assertEquals(0.15f, standing.calibration!!.lift, 1e-4f)
+        assertEquals(ROOM_START_EYE.y, standing.eye.y, 1e-4f)
+    }
+
+    @Test
+    fun the_picture_lift_is_zero_until_the_height_is_measured() {
+        assertEquals(0f, start.pictureLift, 0f)
+        val tall = reduce(start, GameEvent.HeadMoved(HeadPose(Vec3(0f, 1.866f, 0f), FORWARD)))
+        assertEquals(0.216f, tall.pictureLift, 1e-4f)
+    }
+
+    @Test
+    fun continue_keeps_the_measured_height() {
+        val solved = reduce(at(BIRD.spot, facingBird(BIRD.spot)), GameEvent.Select)
+        val next = reduce(solved, GameEvent.Continue)
+        assertEquals(solved.calibration, next.calibration)
     }
 
     @Test

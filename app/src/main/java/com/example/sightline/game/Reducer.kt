@@ -10,7 +10,9 @@ fun reduce(state: GameState, event: GameEvent): GameState = when (event) {
     is GameEvent.HeadMoved -> withPose(state, event.pose)
     is GameEvent.Tick -> withTime(state, state.seconds + event.deltaSeconds)
     GameEvent.Select -> select(state)
-    GameEvent.Restart -> restartLevel(state, state.levelIndex)
+    // Restart also measures the eye height again, so a start made sitting down or mid-step can be fixed in place.
+    // The old lift stays until the next pose, because events are applied after the frame's pose.
+    GameEvent.Restart -> restartLevel(state, state.levelIndex).copy(remeasureHeight = true)
     GameEvent.Continue -> continueFrom(state)
 }
 
@@ -26,12 +28,14 @@ private fun restartLevel(state: GameState, index: Int): GameState =
 
 private fun withPose(state: GameState, pose: HeadPose): GameState {
     if (state.phase == Phase.SOLVED) return state
-    val calibration = state.calibration ?: Calibration.fromFirstPose(pose.position, pose.forward)
+    val kept = state.calibration?.takeUnless { state.remeasureHeight }
+    val calibration = kept ?: Calibration.fromFirstPose(pose.position)
     return refresh(
         state.copy(
             calibration = calibration,
+            remeasureHeight = false,
             eye = calibration.toRoom(pose.position),
-            forward = calibration.toRoomDirection(pose.forward),
+            forward = pose.forward,
         )
     )
 }

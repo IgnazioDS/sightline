@@ -28,6 +28,7 @@ import com.example.sightline.platform.LevelScene
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import kotlinx.coroutines.isActive
+import java.util.Locale
 import kotlin.math.min
 
 private const val MAX_FRAME_SECONDS = 0.1f
@@ -78,7 +79,7 @@ fun SightlineScreen() {
             if (shown != snapshot) snapshot = shown
             if (now - lastLog >= LOG_INTERVAL_NANOS) {
                 lastLog = now
-                Log.i(TAG, "picture=${next.levelIndex + 1} phase=${next.phase} aligned=${next.alignedCount} facing=${next.facing}")
+                Log.i(TAG, statusLine(next))
             }
         }
     }
@@ -89,6 +90,7 @@ fun SightlineScreen() {
         },
         initial = { content, attachments ->
             scene.attach(content, attachments.entity(CARD_ID), attachments.entity(PROGRESS_ID))
+            head.useScene(content.localSpatialCoordinateSpace.origin)
         },
         attachments = {
             AttachmentPanel(id = CARD_ID) {
@@ -99,4 +101,12 @@ fun SightlineScreen() {
             }
         },
     )
+}
+
+/** One log line a second: enough to follow a run from `adb logcat -s SightlineScreen`. */
+private fun statusLine(state: GameState): String {
+    val eye = state.eye
+    val place = String.format(Locale.ROOT, "eye=(%.2f, %.2f, %.2f) lift=%.2f", eye.x, eye.y, eye.z, state.pictureLift)
+    return "picture=${state.levelIndex + 1} phase=${state.phase} aligned=${state.alignedCount} " +
+        "facing=${state.facing} $place"
 }

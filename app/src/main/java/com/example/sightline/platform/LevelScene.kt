@@ -9,6 +9,7 @@ import com.example.sightline.domain.Triangle
 import com.example.sightline.domain.Vec3
 import com.example.sightline.domain.floatingPosition
 import com.example.sightline.domain.lerp
+import com.example.sightline.domain.lifted
 import com.example.sightline.domain.pieceLocalCorners
 import com.example.sightline.domain.pieceScale
 import com.example.sightline.domain.settleProgress
@@ -61,6 +62,8 @@ class LevelScene {
     private var card: Entity? = null
     private var progress: Entity? = null
     private var shownLevel: Level? = null
+    private var shownLift: Float? = null
+    private var backdrop: Entity? = null
     private val scenery = mutableListOf<Entity>()
     private val pieces = mutableListOf<Entity>()
     private val materials = mutableListOf<PhysicallyBasedMaterial>()
@@ -74,16 +77,21 @@ class LevelScene {
         this.progress = progress?.also { content.addEntity(it) }
     }
 
-    /** Builds the picture for [GameState.level] when it changes, then moves and paints its pieces. Once per frame. */
+    /**
+     * Builds the picture for [GameState.level] when it changes, lifts it to the player's eye, then moves and paints
+     * its pieces. Once per frame. The floor marker is not lifted: it stays on the floor.
+     */
     fun render(state: GameState) {
         val content = content ?: return
         val level = state.level
         if (level !== shownLevel) showLevel(content, level)
+        val lift = state.pictureLift
+        if (lift != shownLift) placeRig(level, lift)
         val settle = settleProgress(state.solvedAtSeconds, state.seconds)
         pieces.forEachIndexed { index, entity ->
             val floating = floatingPosition(index, state.seconds, level.shardStarts[index])
             val target = slotWorldPosition(level.plane, level.slots[index])
-            val position = lerp(floating, target, settle)
+            val position = lerp(floating, target, settle).lifted(lift)
             val scale = pieceScale(level.lambdas[index], settle)
             entity.components.get<TransformComponent>()?.apply {
                 setPosition(position.toSdk())
@@ -104,7 +112,8 @@ class LevelScene {
     private fun showLevel(content: SpatialViewContent, level: Level) {
         clearPicture()
         try {
-            scenery.add(buildBackdrop(level))
+            val board = buildBackdrop(level).also { backdrop = it }
+            scenery.add(board)
             scenery.add(buildMarker(level))
             scenery.forEach { content.addEntity(it) }
             level.pieces.forEachIndexed { index, piece ->
@@ -113,7 +122,6 @@ class LevelScene {
                 shownLook.add(null)
                 content.addEntity(entity)
             }
-            placePanels(level)
             shownLevel = level
         } catch (error: Exception) {
             Log.e(TAG, "Could not build picture ${level.name}", error)
@@ -129,11 +137,17 @@ class LevelScene {
         materials.clear()
         shownLook.clear()
         shownLevel = null
+        shownLift = null
+        backdrop = null
     }
 
-    private fun placePanels(level: Level) {
-        placePanel(card, level.panelPosition(CARD_HEIGHT), level.plane.axis)
-        placePanel(progress, level.panelPosition(PROGRESS_HEIGHT), level.plane.axis)
+    /** Places what hangs on the wall (backdrop and panels) at the player's eye height. */
+    private fun placeRig(level: Level, lift: Float) {
+        val centre = level.wallCentre - level.normal * BACKDROP_DEPTH
+        backdrop?.components?.get<TransformComponent>()?.setPosition(centre.lifted(lift).toSdk())
+        placePanel(card, level.panelPosition(CARD_HEIGHT).lifted(lift), level.plane.axis)
+        placePanel(progress, level.panelPosition(PROGRESS_HEIGHT).lifted(lift), level.plane.axis)
+        shownLift = lift
     }
 
     private fun placePanel(panel: Entity?, position: Vec3, axis: Axis) {
@@ -150,14 +164,12 @@ class LevelScene {
         val size = boardSize(level.plane.axis)
         val mesh = MeshResource.createBox(size, CORNER_RADIUS)
         val target = ShapeResource.createBox(size)
-        // Just behind the picture, on the side away from the viewer.
-        val centre = level.wallCentre - level.normal * BACKDROP_DEPTH
+        // Placed by placeRig: just behind the picture, on the side away from the viewer, at the player's eye height.
         return Entity().apply {
             components.set(ModelComponent(mesh, material))
             // A pinch anywhere on the picture selects it, so a thin gap between pieces never misses.
             components.set(CollisionComponent(listOf(target), PhysicsMaterialResource()))
             components.set(InteractableComponent())
-            components.get<TransformComponent>()?.setPosition(centre.toSdk())
         }
     }
 

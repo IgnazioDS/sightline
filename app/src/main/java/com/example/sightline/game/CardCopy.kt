@@ -2,7 +2,10 @@ package com.example.sightline.game
 
 import com.example.sightline.domain.Levels
 
-/** A button on the card. Restart plays the same picture again; the others move on. */
+/**
+ * A button on the card. Restart plays the same picture again and measures your eye height again; the others move
+ * on.
+ */
 enum class CardButton(val label: String) {
     RESTART("Restart"),
     NEXT("Next picture"),

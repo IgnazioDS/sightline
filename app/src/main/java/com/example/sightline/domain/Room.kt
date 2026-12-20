@@ -1,33 +1,39 @@
 package com.example.sightline.domain
 
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-
-/** Where the head starts in room coordinates, in metres. Levels are defined relative to this point. */
+/** The eye the pictures are designed for, in scene metres: at the start, 1.65 m above the floor. */
 val ROOM_START_EYE = Vec3(0f, 1.65f, 0f)
 
-/** Head position and unit forward direction, as the headset reports them (tracking frame). */
+/** Head position and unit forward direction, in the scene frame: the frame the pictures are drawn in. */
 data class HeadPose(val position: Vec3, val forward: Vec3)
 
 /**
- * Maps headset poses into room coordinates. The first pose becomes the start: its position maps to
- * [ROOM_START_EYE] and its facing maps to -Z. So the levels do not depend on where the tracking origin is.
+ * Fits the pictures to the player's eye height. Head poses already arrive in the scene frame, so floor position and
+ * heading need no fitting. The picture is lifted by [lift] and the eye is lowered by the same amount, which keeps
+ * every sightline unchanged: a rigid shift of the eye and the picture together preserves the illusion.
  */
-data class Calibration(val anchor: Vec3, val turn: Float) {
-    fun toRoom(position: Vec3): Vec3 = ROOM_START_EYE + turnAboutY(position - anchor, turn)
-
-    fun toRoomDirection(direction: Vec3): Vec3 = turnAboutY(direction, turn)
+data class Calibration(val lift: Float) {
+    /** The eye as the designed level sees it. */
+    fun toRoom(position: Vec3): Vec3 = Vec3(position.x, position.y - lift, position.z)
 
     companion object {
-        fun fromFirstPose(position: Vec3, forward: Vec3): Calibration =
-            Calibration(anchor = position, turn = atan2(forward.x, -forward.z))
+        /** Measures the lift from the first pose of a player standing at the start. */
+        fun fromFirstPose(position: Vec3): Calibration = Calibration(lift = position.y - ROOM_START_EYE.y)
     }
 }
 
-/** Rotates [v] about the vertical axis by [angle] radians, so that +angle turns -Z toward +X. */
-fun turnAboutY(v: Vec3, angle: Float): Vec3 {
-    val c = cos(angle)
-    val s = sin(angle)
-    return Vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c)
+/** This point raised by [lift]. Used to move the picture to the player's eye height. */
+fun Vec3.lifted(lift: Float): Vec3 = Vec3(x, y + lift, z)
+
+/**
+ * False for the tracker's placeholder: it reports exactly the origin until its first real sample. A real head is
+ * never exactly there, and accepting the placeholder put the eye 1.65 m too high for the whole session. Also false
+ * for a position that is not a finite number.
+ *
+ * Height is not range-checked on purpose: any real eye height gives a lift that keeps the sightlines intact, because
+ * the picture moves with the eye, while a range could lock out a headset whose scene origin is not at the floor.
+ */
+fun isTrackedPosition(position: Vec3): Boolean {
+    val finite = position.x.isFinite() && position.y.isFinite() && position.z.isFinite()
+    val placeholder = position.x == 0f && position.y == 0f && position.z == 0f
+    return finite && !placeholder
 }

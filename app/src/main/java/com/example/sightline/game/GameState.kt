@@ -13,6 +13,8 @@ data class GameState(
     val levelIndex: Int = 0,
     val phase: Phase = Phase.INTRO,
     val calibration: Calibration? = null,
+    /** True after Restart: the next head pose measures the eye height again. Until then the picture stays put. */
+    val remeasureHeight: Boolean = false,
     val eye: Vec3 = ROOM_START_EYE,
     val forward: Vec3 = Vec3(0f, 0f, -1f),
     val seconds: Float = 0f,
@@ -24,6 +26,9 @@ data class GameState(
     val level: Level get() = Levels.all[levelIndex]
     val alignedCount: Int get() = aligned.count { it }
     val isFinalLevel: Boolean get() = levelIndex == Levels.all.lastIndex
+
+    /** How far the picture is raised to meet the player's eye. Zero until the height is measured. */
+    val pictureLift: Float get() = calibration?.lift ?: 0f
 }
 
 /** A fresh level, keeping the calibration the player has already made. */
